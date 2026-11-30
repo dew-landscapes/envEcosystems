@@ -14,7 +14,6 @@ make_eco_desc(
   ht_col = "use_height",
   str_col = "lifeform",
   indigenous_df = NULL,
-  obvious_min_prop,
   obvious_max_n = 3,
   rg_min_prop,
   rg_thresh = 0.5,
@@ -66,9 +65,9 @@ associated with an ecosystem (from \code{func = "r.g"} in
 \item{add_structure}{Logical. Add structural information (such as 'woodland'
 or 'shrubland' etc)}
 
-\item{common_prop_thresh}{Numeric. Threshold (proportion) for taxa to include in
-description. Taxa that occur in more than \code{common_prop_thresh} proportion of
-bins in the cluster will be included in the description.}
+\item{common_prop_thresh}{Numeric. Threshold (proportion) for taxa to include
+in description. Taxa that occur in more than \code{common_prop_thresh} proportion
+of bins in the cluster will be included in the description.}
 }
 \value{
 Tibble of ecosystems descriptions per unique value of \code{clust_col} in
