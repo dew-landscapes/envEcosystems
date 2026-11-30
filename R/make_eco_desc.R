@@ -132,7 +132,7 @@ make_eco_desc <- function(bio_clust_df
                                       )
                   ) |>
     dplyr::group_by(!!rlang::ensym(clust_col)) |>
-    dplyr::arrange(str) |>
+    dplyr::arrange(desc(per_pres)) |>
     dplyr::summarise(text = envFunc::vec_to_sentence(use_taxa, end = "and/or")) |>
     dplyr::ungroup() |>
     dplyr::group_by(!!rlang::ensym(clust_col)) |>
