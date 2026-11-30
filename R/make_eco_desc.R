@@ -119,7 +119,7 @@ make_eco_desc <- function(bio_clust_df
                   , .by = tidyselect::any_of(clust_col)
                   ) |>
     dplyr::mutate(val = ht_rescale * per_pres_rescale * per_cov_rescale) |>
-    dplyr::filter(per_pres >= obvious_min_prop * 100) |>
+    dplyr::filter(per_pres >= obvious_min_prop * 100 | per_pres == max(per_pres)) |>
     dplyr::group_by(!!rlang::ensym(clust_col)) |>
     dplyr::slice_max(order_by = val, n = obvious_max_n) |>
     dplyr::ungroup()
