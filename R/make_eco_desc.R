@@ -40,9 +40,9 @@
 #' @param rg_thresh Numeric 0 to 1. The value to use to accept a taxa as
 #' associated with an ecosystem (from `func = "r.g"` in
 #' `indicspecies::strassoc()`)
-#' @param common_prop_thresh Numeric. Threshold (proportion) for taxa to include in
-#' description. Taxa that occur in more than `common_prop_thresh` proportion of
-#' bins in the cluster will be included in the description.
+#' @param common_prop_thresh Numeric. Threshold (proportion) for taxa to include
+#' in description. Taxa that occur in more than `common_prop_thresh` proportion
+#' of bins in the cluster will be included in the description.
 #' @param colour_map Dataframe mapping any column in result to colour values
 #' (in a column called `colour`).
 #' @param add_structure Logical. Add structural information (such as 'woodland'
@@ -63,7 +63,6 @@ make_eco_desc <- function(bio_clust_df
                           , str_col = "lifeform"
                           , indigenous_df = NULL
                           # obvious taxa
-                          , obvious_min_prop
                           , obvious_max_n = 3
                           # indicator taxa indicspecies::strassoc(func = "r.g")
                           , rg_min_prop
@@ -107,22 +106,19 @@ make_eco_desc <- function(bio_clust_df
                                                    ) |>
     dplyr::left_join(indigenous_df |>
                        dplyr::distinct()
-                     ) |>
-    dplyr::filter(per_cov > 0)  # this line feels like a hack. Not sure why it is still needed.
-                                # make_eco_taxa_per already has dplyr::filter(!!rlang::ensym(cov_col) != 0)
+                     )
 
   ## obvious --------
   eco_obv_prep <- eco_taxa_per |>
     dplyr::mutate(ht_rescale = scales::rescale(ht, to = c(0, 1))
                   , per_pres_rescale = scales::rescale(per_pres, to = c(0, 1))
                   , per_cov_rescale = scales::rescale(per_cov, to = c(0, 1))
+                  , val = ht_rescale * per_pres_rescale * per_cov_rescale
                   , .by = tidyselect::any_of(clust_col)
                   ) |>
-    dplyr::mutate(val = ht_rescale * per_pres_rescale * per_cov_rescale) |>
-    dplyr::filter(per_pres >= obvious_min_prop * 100 | per_pres == max(per_pres)) |>
-    dplyr::group_by(!!rlang::ensym(clust_col)) |>
-    dplyr::slice_max(order_by = val, n = obvious_max_n) |>
-    dplyr::ungroup()
+    dplyr::slice_max(order_by = val, n = obvious_max_n
+                     , by = tidyselect::any_of(clust_col)
+                     )
 
   eco_obv <- eco_obv_prep |>
     dplyr::mutate(use_taxa = dplyr::if_else(ind == "N",paste0("&ast;_",taxa,"_"),paste0("_",taxa,"_"))
@@ -310,19 +306,27 @@ make_eco_desc <- function(bio_clust_df
 
   # cover --------
   eco_cov <- bio_clust_df |>
-    dplyr::group_by(dplyr::across(tidyselect::any_of(c(clust_col, context)))) |>
-    dplyr::summarise(cov = sum(!!rlang::ensym(cov_col), na.rm = TRUE)) |>
-    dplyr::group_by(!!rlang::ensym(clust_col)) |>
-    dplyr::summarise(tot_cov = median(cov, na.rm = TRUE)) |>
-    dplyr::ungroup()
+    dplyr::summarise(cov = sum(!!rlang::ensym(cov_col), na.rm = TRUE)
+                     , .by = tidyselect::any_of(c(clust_col, context))
+                     ) |>
+    dplyr::summarise(tot_cov = median(cov, na.rm = TRUE)
+                     , .by = !!rlang::ensym(clust_col)
+                     )
 
   # ht --------
   eco_ht <- bio_clust_df |>
-    dplyr::group_by(dplyr::across(tidyselect::any_of(c(clust_col, context)))) |>
-    dplyr::summarise(ht = max(!!rlang::ensym(ht_col), na.rm = TRUE)) |>
-    dplyr::group_by(!!rlang::ensym(clust_col)) |>
-    dplyr::summarise(ht = median(ht, na.rm = TRUE)) |>
-    dplyr::ungroup()
+    dplyr::filter(!!rlang::ensym(ht_col) > quantile(!!rlang::ensym(ht_col), probs = 0.75, na.rm = TRUE)
+                  , .by = tidyselect::any_of(c(clust_col, context))
+                  ) |>
+    dplyr::summarise(ht = weighted.mean(!!rlang::ensym(ht_col)
+                                        , w = !!rlang::ensym(cov_col)
+                                        , na.rm = TRUE
+                                        )
+                     , .by = tidyselect::any_of(c(clust_col, context))
+                     ) |>
+    dplyr::summarise(ht = median(ht, na.rm = TRUE)
+                     , .by = !!rlang::ensym(clust_col)
+                     )
 
   # Cluster colour --------
   if(isTRUE(is.null(colour_map))) {
